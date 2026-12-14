@@ -1,0 +1,989 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Бьющееся Сердце Любви</title>
+    <!-- Подключаем Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Подключаем красивые шрифты с поддержкой кириллицы -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Marck+Script&family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <style>
+        /* Базовые стили и кастомные переменные */
+        :root {
+            --bg-dark: #140710;
+            --bg-mid: #2a0a1e;
+            --pink-glow: rgba(255, 77, 148, 0.65);
+        }
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: 'Montserrat', sans-serif;
+            background: radial-gradient(circle at 50% 45%, #380d28 0%, #1d0615 55%, #0d0209 100%);
+            color: #fff;
+        }
+
+        /* Канвас для фонового боке и партиклов-сердечек */
+        #particleCanvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 1;
+        }
+
+        /* Контейнер для вылетающих фраз */
+        #phrasesLayer {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 15;
+            overflow: hidden;
+        }
+
+        /* Центральная сцена с сердцем */
+        .heart-stage {
+            position: relative;
+            z-index: 10;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100%;
+            width: 100%;
+            padding-bottom: 40px;
+        }
+
+        /* Обертка для интерактивного сердца */
+        .heart-wrapper {
+            position: relative;
+            width: 220px;
+            height: 220px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: transform 0.1s ease-out;
+            will-change: transform;
+        }
+
+        @media (min-width: 640px) {
+            .heart-wrapper {
+                width: 270px;
+                height: 270px;
+            }
+        }
+
+        .heart-wrapper:active {
+            transform: scale(0.95);
+        }
+
+        /* Пульсирующее свечение позади сердца */
+        .heart-aura {
+            position: absolute;
+            width: 110%;
+            height: 110%;
+            border-radius: 50%;
+            background: radial-gradient(circle, rgba(255, 64, 139, 0.55) 0%, rgba(255, 20, 100, 0.15) 50%, transparent 72%);
+            filter: blur(18px);
+            pointer-events: none;
+            z-index: -1;
+            transition: opacity 0.2s ease, transform 0.15s ease;
+        }
+
+        /* Ударная волна (кольцо при каждом стуке) */
+        .pulse-ring {
+            position: absolute;
+            width: 180px;
+            height: 180px;
+            border-radius: 50%;
+            border: 2px solid rgba(255, 133, 184, 0.6);
+            box-shadow: 0 0 20px rgba(255, 77, 148, 0.4);
+            pointer-events: none;
+            animation: rippleOut 1s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+            z-index: -1;
+        }
+
+        @keyframes rippleOut {
+            0% {
+                transform: scale(0.7);
+                opacity: 0.9;
+            }
+            100% {
+                transform: scale(2.1);
+                opacity: 0;
+            }
+        }
+
+        /* Глянцевое 3D-сердце (SVG) */
+        .heart-svg {
+            width: 100%;
+            height: 100%;
+            filter: drop-shadow(0 15px 35px rgba(255, 30, 110, 0.55));
+            will-change: transform;
+        }
+
+        /* Всплывающие романтические фразы */
+        .floating-phrase {
+            position: absolute;
+            left: 50%;
+            top: 46%;
+            transform: translate(-50%, -50%);
+            white-space: nowrap;
+            font-weight: 600;
+            padding: 8px 18px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.12);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            border: 1px solid rgba(255, 182, 213, 0.35);
+            color: #fff0f6;
+            text-shadow: 0 2px 10px rgba(255, 20, 100, 0.7);
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25), inset 0 0 12px rgba(255, 130, 180, 0.25);
+            pointer-events: none;
+            will-change: transform, opacity;
+            animation: floatPhrase var(--dur, 2.6s) cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+
+        .floating-phrase.handwritten {
+            font-family: 'Marck Script', cursive;
+            font-size: 1.45rem;
+            letter-spacing: 0.02em;
+            padding: 6px 20px;
+        }
+
+        @keyframes floatPhrase {
+            0% {
+                opacity: 0;
+                transform: translate(-50%, -50%) scale(0.4) rotate(0deg);
+            }
+            14% {
+                opacity: 1;
+                transform: translate(calc(-50% + var(--tx-mid, 0px)), calc(-50% + var(--ty-mid, -60px))) scale(1.05) rotate(var(--rot-mid, 0deg));
+            }
+            75% {
+                opacity: 0.95;
+            }
+            100% {
+                opacity: 0;
+                transform: translate(calc(-50% + var(--tx-end, 0px)), calc(-50% + var(--ty-end, -240px))) scale(0.92) rotate(var(--rot-end, 0deg));
+            }
+        }
+
+        /* Стеклянный UI (Glassmorphism) */
+        .glass-panel {
+            background: rgba(35, 10, 26, 0.55);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid rgba(255, 150, 195, 0.22);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.35);
+        }
+
+        .glass-btn {
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid rgba(255, 160, 200, 0.25);
+            transition: all 0.2s ease;
+        }
+
+        .glass-btn:hover {
+            background: rgba(255, 105, 165, 0.25);
+            border-color: rgba(255, 160, 200, 0.5);
+            transform: translateY(-1px);
+        }
+
+        .glass-btn:active {
+            transform: scale(0.94);
+        }
+
+        /* Кастомный ползунок BPM */
+        input[type=range] {
+            -webkit-appearance: none;
+            appearance: none;
+            background: transparent;
+            cursor: pointer;
+        }
+
+        input[type=range]::-webkit-slider-runnable-track {
+            height: 6px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.15);
+        }
+
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #ff85b8, #ff2a7a);
+            box-shadow: 0 0 12px rgba(255, 64, 139, 0.8);
+            margin-top: -6px;
+            border: 2px solid #fff;
+            transition: transform 0.15s ease;
+        }
+
+        input[type=range]::-webkit-slider-thumb:hover {
+            transform: scale(1.15);
+        }
+
+        /* Анимация появления модального окна */
+        .modal-backdrop {
+            background: rgba(12, 3, 9, 0.72);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            transition: opacity 0.25s ease;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Канвас для фонового боке и вылетающих частиц/сердечек -->
+    <canvas id="particleCanvas"></canvas>
+
+    <!-- Слой для вылетающих фраз -->
+    <div id="phrasesLayer"></div>
+
+    <!-- Верхняя панель управления -->
+    <header class="fixed top-0 left-0 right-0 z-30 p-3 sm:p-5 flex items-center justify-between gap-2 max-w-4xl mx-auto">
+        <!-- Индикатор пульса (BPM) -->
+        <div class="glass-panel rounded-full px-4 py-2 flex items-center gap-2.5">
+            <span id="statusDot" class="w-2.5 h-2.5 rounded-full bg-pink-400 shadow-[0_0_10px_#f472b6]"></span>
+            <span class="text-xs sm:text-sm font-medium text-pink-100/90">Пульс:</span>
+            <span id="bpmDisplay" class="text-sm sm:text-base font-bold text-pink-300 tabular-nums">68</span>
+            <span class="text-xs text-pink-200/70">уд/мин</span>
+        </div>
+
+        <!-- Кнопки действий -->
+        <div class="flex items-center gap-2">
+            <!-- Добавить свою фразу -->
+            <button id="openModalBtn" class="glass-panel glass-btn rounded-full px-3.5 py-2 text-xs sm:text-sm font-medium text-pink-100 flex items-center gap-1.5" title="Добавить свою фразу">
+                <svg class="w-4 h-4 text-pink-300" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+                </svg>
+                <span class="hidden sm:inline">Добавить свою фразу</span>
+                <span class="sm:hidden">Фраза</span>
+            </button>
+
+            <!-- Переключатель звука -->
+            <button id="soundToggleBtn" class="glass-panel glass-btn rounded-full p-2.5 text-pink-100 flex items-center justify-center" title="Звук сердцебиения">
+                <!-- Иконка звука (по умолчанию выкл, включается по клику) -->
+                <svg id="soundOffIcon" class="w-4 h-4 sm:w-5 sm:h-5 text-pink-300/70" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M17.25 9.75L19.5 12m0 0l2.25 2.25M19.5 12l2.25-2.25M19.5 12l-2.25 2.25m-10.5-6l4.72-4.72a.75.75 0 011.28.53v15.88a.75.75 0 01-1.28.53l-4.72-4.72H4.51c-.88 0-1.704-.507-1.938-1.354A9.01 9.01 0 012.25 12c0-.83.112-1.633.322-2.396C2.806 8.756 3.63 8.25 4.51 8.25H6.75z" />
+                </svg>
+                <svg id="soundOnIcon" class="w-4 h-4 sm:w-5 sm:h-5 text-pink-300 hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M19.114 5.636a9 9 0 010 12.728M16.463 8.288a5.25 5.25 0 010 7.424M6.75 8.25l4.72-4.72a.75.75 0 011.28.53v15.88a.75.75 0 01-1.28.53l-4.72-4.72H4.51c-.88 0-1.704-.507-1.938-1.354A9.01 9.01 0 012.25 12c0-.83.112-1.633.322-2.396C2.806 8.756 3.63 8.25 4.51 8.25H6.75z" />
+                </svg>
+            </button>
+
+            <!-- Сброс скорости -->
+            <button id="resetBtn" class="glass-panel glass-btn rounded-full p-2.5 text-pink-100 flex items-center justify-center" title="Успокоить пульс">
+                <svg class="w-4 h-4 sm:w-5 sm:h-5 text-pink-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99" />
+                </svg>
+            </button>
+        </div>
+    </header>
+
+    <!-- Центральная зона с сердцем -->
+    <main class="heart-stage">
+        <div id="heartWrapper" class="heart-wrapper" role="button" aria-label="Нажми на сердце, чтобы ускорить пульс">
+            <div id="heartAura" class="heart-aura"></div>
+            
+            <!-- Глянцевое объемное SVG-сердце -->
+            <svg id="heartSvg" class="heart-svg" viewBox="0 0 240 220" xmlns="http://www.w3.org/2000/svg">
+                <defs>
+                    <!-- Основной объемный розовый градиент -->
+                    <radialGradient id="heartMainGrad" cx="38%" cy="30%" r="72%" fx="32%" fy="25%">
+                        <stop offset="0%" stop-color="#ffb3d9" />
+                        <stop offset="28%" stop-color="#ff5c9d" />
+                        <stop offset="72%" stop-color="#e6196b" />
+                        <stop offset="100%" stop-color="#8f073e" />
+                    </radialGradient>
+
+                    <!-- Внутреннее теплое свечение -->
+                    <radialGradient id="innerRimGrad" cx="50%" cy="65%" r="55%">
+                        <stop offset="65%" stop-color="rgba(255, 150, 200, 0)" />
+                        <stop offset="100%" stop-color="rgba(255, 190, 225, 0.55)" />
+                    </radialGradient>
+
+                    <!-- Глянцевый блик сверху слева -->
+                    <linearGradient id="glossHighlight" x1="0%" y1="0%" x2="85%" y2="100%">
+                        <stop offset="0%" stop-color="rgba(255, 255, 255, 0.85)" />
+                        <stop offset="45%" stop-color="rgba(255, 255, 255, 0.25)" />
+                        <stop offset="100%" stop-color="rgba(255, 255, 255, 0)" />
+                    </linearGradient>
+                </defs>
+
+                <!-- Форма сердца -->
+                <path d="M120 202 C120 202 18 136 18 68 C18 32 46 12 76 12 C96 12 112 23 120 38 C128 23 144 12 164 12 C194 12 222 32 222 68 C222 136 120 202 120 202 Z"
+                      fill="url(#heartMainGrad)" />
+
+                <!-- Контурный рефлекс -->
+                <path d="M120 202 C120 202 18 136 18 68 C18 32 46 12 76 12 C96 12 112 23 120 38 C128 23 144 12 164 12 C194 12 222 32 222 68 C222 136 120 202 120 202 Z"
+                      fill="url(#innerRimGrad)" />
+
+                <!-- Глянцевый блик на левой доле -->
+                <ellipse cx="64" cy="48" rx="26" ry="14" transform="rotate(-32 64 48)" fill="url(#glossHighlight)" />
+                
+                <!-- Маленький точечный блик -->
+                <circle cx="44" cy="70" r="5.5" fill="rgba(255, 255, 255, 0.55)" />
+
+                <!-- Мягкий блик на правой доле -->
+                <path d="M168 25 C185 27 198 39 201 55 C195 43 182 33 168 25 Z" fill="rgba(255, 230, 242, 0.45)" />
+            </svg>
+        </div>
+
+        <!-- Подсказка под сердцем -->
+        <p id="hintText" class="mt-4 text-xs sm:text-sm text-pink-200/75 tracking-wide text-center px-4 transition-opacity duration-500">
+            Нажимай на сердечко быстрее, чтобы услышать больше признаний ✨
+        </p>
+    </main>
+
+    <!-- Нижняя панель ручной регулировки ритма -->
+    <footer class="fixed bottom-4 left-1/2 -translate-x-1/2 z-30 w-[92%] max-w-md">
+        <div class="glass-panel rounded-2xl px-4 py-3 flex items-center gap-3">
+            <button id="decreaseBpmBtn" class="glass-btn w-8 h-8 rounded-full flex items-center justify-center text-pink-200 font-bold text-lg shrink-0" aria-label="Замедлить пульс">
+                −
+            </button>
+            
+            <div class="flex-1 flex flex-col gap-1">
+                <div class="flex justify-between text-[11px] text-pink-200/70 px-0.5">
+                    <span>Спокойно</span>
+                    <span id="intensityLabel" class="text-pink-300 font-medium">Нежный ритм</span>
+                    <span>Влюблён!</span>
+                </div>
+                <input id="bpmSlider" type="range" min="50" max="220" value="68" class="w-full" aria-label="Регулятор пульса">
+            </div>
+
+            <button id="increaseBpmBtn" class="glass-btn w-8 h-8 rounded-full flex items-center justify-center text-pink-200 font-bold text-lg shrink-0" aria-label="Ускорить пульс">
+                +
+            </button>
+        </div>
+    </footer>
+
+    <!-- Модальное окно для добавления своей фразы -->
+    <div id="customPhraseModal" class="fixed inset-0 z-50 modal-backdrop hidden items-center justify-center p-4 opacity-0">
+        <div class="glass-panel rounded-3xl w-full max-w-md p-6 relative transform scale-95 transition-transform duration-200" id="modalCard">
+            <div class="flex items-center justify-between mb-4">
+                <h2 class="text-lg font-bold text-pink-100 flex items-center gap-2">
+                    <span>💌</span> Добавить свою фразу
+                </h2>
+                <button id="closeModalBtn" class="text-pink-200/70 hover:text-white p-1 rounded-full">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
+
+            <p class="text-xs text-pink-200/80 mb-3">
+                Напиши тёплые слова или комплимент — они сразу вылетят из сердца и будут появляться при каждом стуке!
+            </p>
+
+            <form id="phraseForm" class="flex flex-col gap-3">
+                <input id="customPhraseInput" type="text" maxlength="48" placeholder="Например: Ты моё солнышко ☀️" 
+                       class="w-full rounded-xl bg-white/10 border border-pink-300/30 px-4 py-3 text-sm text-white placeholder-pink-200/40 focus:outline-none focus:border-pink-400 transition-colors" required>
+                
+                <div class="flex items-center justify-between gap-2 mt-1">
+                    <span id="customCountBadge" class="text-xs text-pink-300/70">Своих фраз: 0</span>
+                    <button type="submit" class="rounded-xl bg-gradient-to-r from-pink-500 to-rose-500 hover:from-pink-400 hover:to-rose-400 text-white font-semibold text-sm px-5 py-2.5 shadow-lg shadow-pink-600/30 transition-all active:scale-95">
+                        Отправить в сердце ❤️
+                    </button>
+                </div>
+            </form>
+
+            <!-- Список добавленных пользователем фраз -->
+            <div id="userPhrasesList" class="mt-4 max-h-28 overflow-y-auto flex flex-wrap gap-1.5 empty:hidden"></div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * Интерактивное приложение "Бьющееся Сердце Любви"
+         * Реализует физически органичный двойной удар сердца (Луб-Дуб),
+         * синтез звука через Web Audio API, систему частиц и фонтан романтических фраз.
+         */
+        document.addEventListener('DOMContentLoaded', () => {
+            // --- 1. БАЗА РОМАНТИЧЕСКИХ ФРАЗ ---
+            const defaultPhrases = [
+                "Я люблю тебя ❤️",
+                "Ты самая красивая ✨",
+                "Моё сердце бьётся для тебя",
+                "Ты моё счастье",
+                "С тобой мир ярче",
+                "Ты невероятная 🌸",
+                "Люблю твою улыбку",
+                "Ты моё вдохновение",
+                "Самая лучшая 💖",
+                "Обнимаю крепко",
+                "Ты — чудо",
+                "Без ума от тебя",
+                "Моя радость",
+                "Ты прекрасна",
+                "Всегда рядом",
+                "Ты сводишь меня с ума 💓",
+                "Скучаю по тебе",
+                "Ты волшебная ✨",
+                "Моё любимое солнышко",
+                "Ты идеальна 🌷",
+                "Сердце замирает от тебя",
+                "Люблю тебя всё сильнее 💞"
+            ];
+
+            let userPhrases = [];
+            let lastPhraseIndex = -1;
+
+            // --- 2. СОСТОЯНИЕ ПРИЛОЖЕНИЯ ---
+            const state = {
+                bpm: 68,               // Текущий пульс (ударов в минуту)
+                targetBpm: 68,         // Целевой пульс (к которому стремится анимация)
+                minBpm: 50,
+                maxBpm: 220,
+                baseBpm: 68,           // Спокойный базовый пульс
+                lastInteractionTime: 0,
+                beatTimer: 0,          // Накопитель времени для следующего удара
+                scale: 1,              // Текущий масштаб сердца
+                soundEnabled: false,   // Звук (включается кнопкой или при первом тапе, если пользователь включил)
+                clickCount: 0
+            };
+
+            // --- 3. DOM-ЭЛЕМЕНТЫ ---
+            const heartWrapper = document.getElementById('heartWrapper');
+            const heartSvg = document.getElementById('heartSvg');
+            const heartAura = document.getElementById('heartAura');
+            const phrasesLayer = document.getElementById('phrasesLayer');
+            const bpmDisplay = document.getElementById('bpmDisplay');
+            const bpmSlider = document.getElementById('bpmSlider');
+            const intensityLabel = document.getElementById('intensityLabel');
+            const statusDot = document.getElementById('statusDot');
+            const hintText = document.getElementById('hintText');
+
+            // Кнопки управления
+            const soundToggleBtn = document.getElementById('soundToggleBtn');
+            const soundOffIcon = document.getElementById('soundOffIcon');
+            const soundOnIcon = document.getElementById('soundOnIcon');
+            const resetBtn = document.getElementById('resetBtn');
+            const decreaseBpmBtn = document.getElementById('decreaseBpmBtn');
+            const increaseBpmBtn = document.getElementById('increaseBpmBtn');
+
+            // Модальное окно
+            const openModalBtn = document.getElementById('openModalBtn');
+            const closeModalBtn = document.getElementById('closeModalBtn');
+            const customPhraseModal = document.getElementById('customPhraseModal');
+            const modalCard = document.getElementById('modalCard');
+            const phraseForm = document.getElementById('phraseForm');
+            const customPhraseInput = document.getElementById('customPhraseInput');
+            const customCountBadge = document.getElementById('customCountBadge');
+            const userPhrasesList = document.getElementById('userPhrasesList');
+
+            // --- 4. СИНТЕЗАТОР ЗВУКА СЕРДЦЕБИЕНИЯ (Web Audio API) ---
+            let audioCtx = null;
+
+            function initAudio() {
+                if (!audioCtx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    if (AudioContext) {
+                        audioCtx = new AudioContext();
+                    }
+                }
+                if (audioCtx && audioCtx.state === 'suspended') {
+                    audioCtx.resume();
+                }
+            }
+
+            /**
+             * Воспроизводит мягкий, глубокий звук удара сердца ("Луб" или "Дуб")
+             * @param {boolean} isSecondary - Второй (более тихий и высокий) удар в цикле
+             */
+            function playHeartbeatSound(isSecondary = false) {
+                if (!state.soundEnabled) return;
+                try {
+                    initAudio();
+                    if (!audioCtx) return;
+
+                    const now = audioCtx.currentTime;
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+
+                    osc.type = 'sine';
+                    const startFreq = isSecondary ? 78 : 64;
+                    const endFreq = isSecondary ? 36 : 28;
+                    const volume = isSecondary ? 0.22 : 0.38;
+
+                    osc.frequency.setValueAtTime(startFreq, now);
+                    osc.frequency.exponentialRampToValueAtTime(endFreq, now + 0.14);
+
+                    gain.gain.setValueAtTime(0.001, now);
+                    gain.gain.linearRampToValueAtTime(volume, now + 0.02);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+
+                    osc.start(now);
+                    osc.stop(now + 0.17);
+                } catch (e) {
+                    // Игнорируем ограничения автовоспроизведения до взаимодействия
+                }
+            }
+
+            soundToggleBtn.addEventListener('click', () => {
+                state.soundEnabled = !state.soundEnabled;
+                if (state.soundEnabled) {
+                    initAudio();
+                    soundOffIcon.classList.add('hidden');
+                    soundOnIcon.classList.remove('hidden');
+                    playHeartbeatSound(false);
+                } else {
+                    soundOnIcon.classList.add('hidden');
+                    soundOffIcon.classList.remove('hidden');
+                }
+            });
+
+            // --- 5. СИСТЕМА ЧАСТИЦ И БОКЕ НА CANVAS ---
+            const canvas = document.getElementById('particleCanvas');
+            const ctx = canvas.getContext('2d');
+            let width = canvas.width = window.innerWidth;
+            let height = canvas.height = window.innerHeight;
+
+            window.addEventListener('resize', () => {
+                width = canvas.width = window.innerWidth;
+                height = canvas.height = window.innerHeight;
+            });
+
+            // Фоновые огни боке
+            const bokehParticles = Array.from({ length: 28 }, () => ({
+                x: Math.random() * width,
+                y: Math.random() * height,
+                radius: 15 + Math.random() * 45,
+                vx: (Math.random() - 0.5) * 0.25,
+                vy: -0.1 - Math.random() * 0.3,
+                alpha: 0.04 + Math.random() * 0.1,
+                hue: 325 + Math.random() * 25
+            }));
+
+            // Вылетающие мини-сердечки и искры
+            const burstParticles = [];
+
+            function spawnHeartParticles(count, speedMultiplier = 1) {
+                const centerX = width / 2;
+                const centerY = height * 0.46;
+
+                for (let i = 0; i < count; i++) {
+                    const angle = -Math.PI / 2 + (Math.random() - 0.5) * Math.PI * 1.45;
+                    const velocity = (1.8 + Math.random() * 3.8) * speedMultiplier;
+                    const isSparkle = Math.random() > 0.62;
+
+                    burstParticles.push({
+                        x: centerX + (Math.random() - 0.5) * 60,
+                        y: centerY + (Math.random() - 0.5) * 50,
+                        vx: Math.cos(angle) * velocity,
+                        vy: Math.sin(angle) * velocity - 0.8,
+                        size: isSparkle ? (2 + Math.random() * 3.5) : (7 + Math.random() * 10),
+                        life: 1,
+                        decay: 0.008 + Math.random() * 0.01,
+                        rotation: (Math.random() - 0.5) * 0.6,
+                        vRot: (Math.random() - 0.5) * 0.04,
+                        isSparkle,
+                        color: isSparkle
+                            ? `hsla(${330 + Math.random() * 30}, 100%, 85%, `
+                            : `hsla(${328 + Math.random() * 24}, 95%, ${62 + Math.random() * 18}%, `
+                    });
+                }
+            }
+
+            // Отрисовка маленького сердечка на Canvas
+            function drawMiniHeart(ctx, x, y, size, rotation, fillStyle) {
+                ctx.save();
+                ctx.translate(x, y);
+                ctx.rotate(rotation);
+                ctx.fillStyle = fillStyle;
+                ctx.beginPath();
+                const s = size * 0.5;
+                ctx.moveTo(0, s * 0.6);
+                ctx.bezierCurveTo(-s * 1.2, -s * 0.3, -s * 0.6, -s * 1.2, 0, -s * 0.45);
+                ctx.bezierCurveTo(s * 0.6, -s * 1.2, s * 1.2, -s * 0.3, 0, s * 0.6);
+                ctx.fill();
+                ctx.restore();
+            }
+
+            function updateAndDrawCanvas() {
+                ctx.clearRect(0, 0, width, height);
+
+                // 1. Рисуем фоновое боке
+                for (const b of bokehParticles) {
+                    b.x += b.vx;
+                    b.y += b.vy;
+                    if (b.y < -b.radius) b.y = height + b.radius;
+                    if (b.x < -b.radius) b.x = width + b.radius;
+                    if (b.x > width + b.radius) b.x = -b.radius;
+
+                    const grad = ctx.createRadialGradient(b.x, b.y, 0, b.x, b.y, b.radius);
+                    grad.addColorStop(0, `hsla(${b.hue}, 90%, 65%, ${b.alpha})`);
+                    grad.addColorStop(1, `hsla(${b.hue}, 90%, 65%, 0)`);
+                    ctx.fillStyle = grad;
+                    ctx.beginPath();
+                    ctx.arc(b.x, b.y, b.radius, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+
+                // 2. Рисуем частицы фонтана любви
+                for (let i = burstParticles.length - 1; i >= 0; i--) {
+                    const p = burstParticles[i];
+                    p.x += p.vx;
+                    p.y += p.vy;
+                    p.vy -= 0.015; // Легкая плавучесть вверх
+                    p.vx *= 0.99;
+                    p.rotation += p.vRot;
+                    p.life -= p.decay;
+
+                    if (p.life <= 0) {
+                        burstParticles.splice(i, 1);
+                        continue;
+                    }
+
+                    const alpha = Math.max(0, p.life);
+                    if (p.isSparkle) {
+                        ctx.fillStyle = p.color + alpha + ')';
+                        ctx.beginPath();
+                        ctx.arc(p.x, p.y, p.size * alpha, 0, Math.PI * 2);
+                        ctx.fill();
+                    } else {
+                        drawMiniHeart(ctx, p.x, p.y, p.size, p.rotation, p.color + alpha + ')');
+                    }
+                }
+            }
+
+            // --- 6. ЛОГИКА ВЫЛЕТАЮЩИХ ФРАЗ ---
+            function getNextPhrase() {
+                // Объединяем пользовательские фразы (с повышенным приоритетом) и стандартные
+                const pool = userPhrases.length > 0
+                    ? [...userPhrases, ...userPhrases, ...defaultPhrases]
+                    : defaultPhrases;
+
+                let idx;
+                do {
+                    idx = Math.floor(Math.random() * pool.length);
+                } while (idx === lastPhraseIndex && pool.length > 1);
+
+                lastPhraseIndex = idx;
+                return pool[idx];
+            }
+
+            /**
+             * Создает всплывающую фразу из центра сердца
+             * @param {string|null} forcedText - Если передано, выводит именно этот текст
+             */
+            function spawnPhrase(forcedText = null) {
+                // Ограничиваем максимальное число DOM-элементов на экране для идеальных 60fps
+                if (phrasesLayer.childElementCount > 38) {
+                    phrasesLayer.firstElementChild?.remove();
+                }
+
+                const text = forcedText || getNextPhrase();
+                const el = document.createElement('div');
+                el.className = 'floating-phrase';
+
+                // Чередуем аккуратный современный шрифт и романтичный рукописный
+                if (Math.random() > 0.45) {
+                    el.classList.add('handwritten');
+                } else {
+                    el.style.fontSize = window.innerWidth < 640 ? '0.92rem' : '1.08rem';
+                }
+
+                el.textContent = text;
+
+                // Рассчитываем траекторию разлёта (веером вверх)
+                const spreadX = Math.min(width * 0.38, 260);
+                const endX = (Math.random() - 0.5) * 2 * spreadX;
+                const midX = endX * 0.45 + (Math.random() - 0.5) * 30;
+
+                const endY = -(180 + Math.random() * (height * 0.28));
+                const midY = endY * 0.32;
+
+                const rotEnd = (Math.random() - 0.5) * 18;
+                const rotMid = rotEnd * 0.4;
+
+                // Чем выше пульс, тем динамичнее полет
+                const speedFactor = Math.max(0.65, 1.15 - (state.bpm - 60) / 300);
+                const duration = (2.3 + Math.random() * 0.7) * speedFactor;
+
+                el.style.setProperty('--tx-mid', `${midX.toFixed(1)}px`);
+                el.style.setProperty('--ty-mid', `${midY.toFixed(1)}px`);
+                el.style.setProperty('--tx-end', `${endX.toFixed(1)}px`);
+                el.style.setProperty('--ty-end', `${endY.toFixed(1)}px`);
+                el.style.setProperty('--rot-mid', `${rotMid.toFixed(1)}deg`);
+                el.style.setProperty('--rot-end', `${rotEnd.toFixed(1)}deg`);
+                el.style.setProperty('--dur', `${duration.toFixed(2)}s`);
+
+                phrasesLayer.appendChild(el);
+
+                el.addEventListener('animationend', () => {
+                    el.remove();
+                });
+            }
+
+            // Создает расходящуюся волну вокруг сердца
+            function spawnPulseRing() {
+                const ring = document.createElement('div');
+                ring.className = 'pulse-ring';
+                heartWrapper.appendChild(ring);
+                ring.addEventListener('animationend', () => ring.remove());
+            }
+
+            // --- 7. МЕХАНИКА СЕРДЦЕБИЕНИЯ ("ЛУБ-ДУБ") ---
+            function triggerHeartBeat() {
+                // Основной сильный удар ("Луб")
+                state.scale = 1.19 + Math.min(0.12, (state.bpm - 60) * 0.0008);
+                playHeartbeatSound(false);
+                spawnPulseRing();
+
+                // Количество фраз и частиц зависит от текущего BPM!
+                let phraseCount = 1;
+                let particleCount = 4;
+
+                if (state.bpm >= 175) {
+                    phraseCount = 3;
+                    particleCount = 14;
+                } else if (state.bpm >= 130) {
+                    phraseCount = 2;
+                    particleCount = 9;
+                } else if (state.bpm >= 95) {
+                    phraseCount = Math.random() > 0.45 ? 2 : 1;
+                    particleCount = 6;
+                }
+
+                for (let i = 0; i < phraseCount; i++) {
+                    if (i === 0) {
+                        spawnPhrase();
+                    } else {
+                        setTimeout(() => spawnPhrase(), i * 75);
+                    }
+                }
+
+                spawnHeartParticles(particleCount, 0.85 + (state.bpm / 180));
+
+                // Вторичный мягкий удар ("Дуб") через ~160 мс (адаптируется под высокий пульс)
+                const secondBeatDelay = Math.max(95, Math.min(170, (60000 / state.bpm) * 0.24));
+                setTimeout(() => {
+                    state.scale = Math.max(state.scale, 1.11);
+                    playHeartbeatSound(true);
+                }, secondBeatDelay);
+            }
+
+            // --- 8. ВЗАИМОДЕЙСТВИЕ ПОЛЬЗОВАТЕЛЯ ---
+            function boostHeartbeat() {
+                state.lastInteractionTime = performance.now();
+                state.clickCount++;
+
+                // Скрываем начальную подсказку после пары нажатий
+                if (state.clickCount === 3) {
+                    hintText.style.opacity = '0.35';
+                }
+
+                // Увеличиваем целевой пульс при каждом нажатии
+                const step = state.targetBpm < 120 ? 9 : 6;
+                state.targetBpm = Math.min(state.maxBpm, state.targetBpm + step);
+                state.bpm = Math.min(state.maxBpm, state.bpm + step * 0.7);
+
+                // Мгновенный отклик сердца на клик
+                state.scale = 1.24;
+                spawnPhrase();
+                spawnHeartParticles(6, 1.15);
+                playHeartbeatSound(false);
+            }
+
+            // Поддержка кликов и касаний без задержек
+            heartWrapper.addEventListener('pointerdown', (e) => {
+                e.preventDefault();
+                boostHeartbeat();
+            });
+
+            // Ручное управление ползунком и кнопками +/-
+            bpmSlider.addEventListener('input', (e) => {
+                const val = parseInt(e.target.value, 10);
+                state.baseBpm = val;
+                state.targetBpm = val;
+                state.bpm = val;
+                state.lastInteractionTime = performance.now();
+            });
+
+            decreaseBpmBtn.addEventListener('click', () => {
+                const next = Math.max(state.minBpm, Math.round(state.targetBpm - 15));
+                state.baseBpm = next;
+                state.targetBpm = next;
+                state.bpm = next;
+            });
+
+            increaseBpmBtn.addEventListener('click', () => {
+                const next = Math.min(state.maxBpm, Math.round(state.targetBpm + 15));
+                state.targetBpm = next;
+                state.bpm = next;
+                state.lastInteractionTime = performance.now();
+            });
+
+            resetBtn.addEventListener('click', () => {
+                state.baseBpm = 68;
+                state.targetBpm = 68;
+                state.bpm = 68;
+                bpmSlider.value = 68;
+            });
+
+            // --- 9. МОДАЛЬНОЕ ОКНО ДЛЯ СВОИХ ФРАЗ ---
+            function openModal() {
+                customPhraseModal.classList.remove('hidden');
+                customPhraseModal.classList.add('flex');
+                requestAnimationFrame(() => {
+                    customPhraseModal.classList.remove('opacity-0');
+                    modalCard.classList.remove('scale-95');
+                    modalCard.classList.add('scale-100');
+                });
+                setTimeout(() => customPhraseInput.focus(), 100);
+            }
+
+            function closeModal() {
+                customPhraseModal.classList.add('opacity-0');
+                modalCard.classList.remove('scale-100');
+                modalCard.classList.add('scale-95');
+                setTimeout(() => {
+                    customPhraseModal.classList.add('hidden');
+                    customPhraseModal.classList.remove('flex');
+                }, 220);
+            }
+
+            openModalBtn.addEventListener('click', openModal);
+            closeModalBtn.addEventListener('click', closeModal);
+            customPhraseModal.addEventListener('click', (e) => {
+                if (e.target === customPhraseModal) closeModal();
+            });
+
+            function renderUserPhrases() {
+                customCountBadge.textContent = `Своих фраз: ${userPhrases.length}`;
+                userPhrasesList.innerHTML = '';
+                userPhrases.forEach((phrase, idx) => {
+                    const tag = document.createElement('span');
+                    tag.className = 'inline-flex items-center gap-1.5 text-xs bg-pink-500/20 border border-pink-400/30 text-pink-100 px-2.5 py-1 rounded-full';
+                    tag.innerHTML = `<span>${phrase}</span>`;
+                    
+                    const delBtn = document.createElement('button');
+                    delBtn.type = 'button';
+                    delBtn.className = 'text-pink-300 hover:text-white font-bold ml-0.5';
+                    delBtn.textContent = '×';
+                    delBtn.onclick = () => {
+                        userPhrases.splice(idx, 1);
+                        renderUserPhrases();
+                    };
+                    tag.appendChild(delBtn);
+                    userPhrasesList.appendChild(tag);
+                });
+            }
+
+            phraseForm.addEventListener('submit', (e) => {
+                e.preventDefault();
+                const val = customPhraseInput.value.trim();
+                if (!val) return;
+
+                userPhrases.push(val);
+                renderUserPhrases();
+                customPhraseInput.value = '';
+                closeModal();
+
+                // Сразу запускаем новую фразу из сердца!
+                setTimeout(() => {
+                    state.scale = 1.25;
+                    spawnPhrase(val);
+                    spawnHeartParticles(10, 1.2);
+                    playHeartbeatSound(false);
+                }, 180);
+            });
+
+            // --- 10. ГЛАВНЫЙ ЦИКЛ АНИМАЦИИ (60 FPS) ---
+            let lastTime = performance.now();
+
+            function updateUI() {
+                const roundedBpm = Math.round(state.bpm);
+                bpmDisplay.textContent = roundedBpm;
+                bpmSlider.value = roundedBpm;
+
+                // Обновляем статус-подпись в зависимости от скорости пульса
+                if (roundedBpm < 80) {
+                    intensityLabel.textContent = 'Нежный ритм';
+                    statusDot.className = 'w-2.5 h-2.5 rounded-full bg-pink-400 shadow-[0_0_10px_#f472b6]';
+                } else if (roundedBpm < 125) {
+                    intensityLabel.textContent = 'Сердце трепещет';
+                    statusDot.className = 'w-2.5 h-2.5 rounded-full bg-rose-400 shadow-[0_0_12px_#fb7185]';
+                } else if (roundedBpm < 170) {
+                    intensityLabel.textContent = 'Безумная любовь!';
+                    statusDot.className = 'w-2.5 h-2.5 rounded-full bg-rose-500 shadow-[0_0_14px_#f43f5e]';
+                } else {
+                    intensityLabel.textContent = 'Фонтан чувств! 🔥';
+                    statusDot.className = 'w-2.5 h-2.5 rounded-full bg-red-400 shadow-[0_0_16px_#f87171]';
+                }
+            }
+
+            function animate(now) {
+                const dt = Math.min(0.1, (now - lastTime) / 1000); // в секундах
+                lastTime = now;
+
+                // 1. Органичное постепенное затухание пульса, если пользователь перестал кликать
+                const timeSinceClick = (now - state.lastInteractionTime) / 1000;
+                if (timeSinceClick > 1.3 && state.targetBpm > state.baseBpm) {
+                    const cooldownRate = 14 + (state.targetBpm - state.baseBpm) * 0.25;
+                    state.targetBpm = Math.max(state.baseBpm, state.targetBpm - cooldownRate * dt);
+                }
+
+                // Плавная интерполяция текущего BPM к целевому
+                state.bpm += (state.targetBpm - state.bpm) * Math.min(1, dt * 6);
+
+                // 2. Таймер ударов сердца
+                const beatInterval = 60 / state.bpm;
+                state.beatTimer += dt;
+                if (state.beatTimer >= beatInterval) {
+                    state.beatTimer %= beatInterval;
+                    triggerHeartBeat();
+                }
+
+                // 3. Пружинистое возвращение масштаба сердца к 1.0
+                state.scale += (1 - state.scale) * Math.min(1, dt * 11);
+                heartSvg.style.transform = `scale(${state.scale.toFixed(4)})`;
+
+                // Пульсация ауры синхронно с сердцем
+                const auraScale = 0.95 + (state.scale - 1) * 1.8;
+                const auraOpacity = 0.55 + (state.scale - 1) * 2.2;
+                heartAura.style.transform = `scale(${auraScale.toFixed(3)})`;
+                heartAura.style.opacity = Math.min(1, auraOpacity).toFixed(2);
+
+                // 4. Отрисовка частиц и обновление цифр UI
+                updateAndDrawCanvas();
+                updateUI();
+
+                requestAnimationFrame(animate);
+            }
+
+            // Первый приветственный удар при загрузке
+            setTimeout(() => {
+                triggerHeartBeat();
+            }, 350);
+
+            requestAnimationFrame(animate);
+        });
+    </script>
+</body>
+</html>
